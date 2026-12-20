@@ -5,6 +5,7 @@
   "description": "Blue Taj restaurant menu, QR ordering and billing backend",
   "main": "server.js",
   "scripts": {
+    "build": "node build.js",
     "start": "node server.js"
   },
   "engines": {
