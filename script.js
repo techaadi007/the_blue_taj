@@ -14,6 +14,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   const SETTINGS_KEY = 'bluetaj_ember_settings_v1';
   let adminToken = '';
   const apiFetch = (path, options = {}) => fetch(path, { ...options, headers: { 'Content-Type': 'application/json', ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}), ...(options.headers || {}) } });
+  const readApiJson = async (response) => {
+    const text = await response.text();
+    if (!text) return null;
+    try { return JSON.parse(text); }
+    catch { throw new Error(`Server returned an unexpected response (HTTP ${response.status}). Please refresh and retry.`); }
+  };
 
   const byId = (id) => document.getElementById(id);
   const on = (elOrId, ev, fn) => { const el = typeof elOrId === 'string' ? byId(elOrId) : elOrId; if (el) el.addEventListener(ev, fn); };
@@ -519,7 +525,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let ord;
     try {
       const response = await apiFetch('/api/orders', { method: 'POST', body: JSON.stringify(orderInput) });
-      const result = await response.json();
+      const result = await readApiJson(response);
       if (!response.ok) throw new Error(result.error || 'Could not save this order.');
       ord = result;
       b = { ...b, subtotal: result.subtotal, deliveryFee: result.deliveryFee, total: result.total };
@@ -647,7 +653,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const wrap = byId('adminOrdersTableWrap');
     if (!savedOrders.length) { wrap.innerHTML = `<p class="muted-text" style="padding:18px 0;text-align:center;">No orders yet.</p>`; return; }
     const stList = ['Awaiting Payment', 'Pending', 'Preparing', 'Ready', 'Served / Completed', 'Cancelled'];
-    wrap.innerHTML = `<table class="admin-table"><thead><tr><th>Order ID</th><th>Table / Mode</th><th>Guest</th><th>Dishes</th><th>Total</th><th>Payment</th><th>Kitchen status</th></tr></thead><tbody>${savedOrders.map((o) => `<tr><td><strong>${esc(o.code)}</strong><br/><span class="muted-text" style="font-size:0.74rem;">${esc(o.time)}</span></td><td><strong style="color:#ff8a3d;">${o.tableNo ? `TABLE ${esc(o.tableNo)} (${o.guests}G)` : esc(o.mode)}</strong></td><td>${esc(o.name)}<br/><span class="muted-text" style="font-size:0.74rem;">${esc(o.phone)}</span></td><td>${o.items.map((i) => `${esc(i.name)} ×${i.qty}`).join(', ')}</td><td><strong>${money(o.total)}</strong></td><td><span>${esc(o.paymentMethod || '—')}</span><br/><select class="status-select" data-admin-payment="${o.id}">${['Awaiting Payment','Paid','Cash on Delivery','Pay at Restaurant','Failed','Refunded'].map((st) => `<option value="${st}" ${(o.paymentStatus || 'Cash on Delivery') === st ? 'selected' : ''}>${st}</option>`).join('')}</select></td><td><select class="status-select" data-admin-status="${o.id}">${stList.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`;
+    wrap.innerHTML = `<table class="admin-table"><thead><tr><th>Order ID</th><th>Table / Mode</th><th>Guest</th><th>Dishes</th><th>Total</th><th>Payment</th><th>Kitchen status</th></tr></thead><tbody>${savedOrders.map((o) => `<tr><td data-label="Order"><strong>${esc(o.code)}</strong><br/><span class="muted-text" style="font-size:0.74rem;">${esc(o.time)}</span></td><td data-label="Table / mode"><strong class="admin-order-mode">${o.tableNo ? `TABLE ${esc(o.tableNo)} (${o.guests}G)` : esc(o.mode)}</strong></td><td data-label="Guest">${esc(o.name)}<br/><span class="muted-text" style="font-size:0.74rem;">${esc(o.phone)}</span></td><td data-label="Dishes" class="admin-order-dishes">${o.items.map((i) => `${esc(i.name)} ×${i.qty}`).join(', ')}</td><td data-label="Total"><strong>${money(o.total)}</strong></td><td data-label="Payment"><span>${esc(o.paymentMethod || '—')}</span><select class="status-select" data-admin-payment="${o.id}">${['Awaiting Payment','Paid','Cash on Delivery','Pay at Restaurant','Failed','Refunded'].map((st) => `<option value="${st}" ${(o.paymentStatus || 'Cash on Delivery') === st ? 'selected' : ''}>${st}</option>`).join('')}</select></td><td data-label="Kitchen status"><select class="status-select" data-admin-status="${o.id}">${stList.map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`;
   }
 
   const menuCategorySelect = byId('adminMenuCategory');
@@ -689,7 +695,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   on('saveMenuBtn', 'click', async () => {
     try {
       const response = await apiFetch('/api/admin/menu', { method: 'PUT', body: JSON.stringify(categoriesData) });
-      const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not save menu.');
+      const result = await readApiJson(response); if (!response.ok) throw new Error(result?.error || 'Could not save menu.');
       showToast('Menu saved. Refreshing the site…'); window.location.reload();
     } catch (error) { showToast(error.message || 'Start the Node server and sign in to save changes.'); }
   });
@@ -717,7 +723,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   on('saveGalleryBtn', 'click', async () => {
     try {
       const response = await apiFetch('/api/admin/gallery', { method: 'PUT', body: JSON.stringify(galleryItems) });
-      const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Could not save gallery.');
+      const result = await readApiJson(response); if (!response.ok) throw new Error(result?.error || 'Could not save gallery.');
       showToast('Gallery saved. Refreshing the site…'); window.location.reload();
     } catch (error) { showToast(error.message || 'Start the Node server and sign in to save changes.'); }
   });
@@ -754,11 +760,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     try {
       const response = await apiFetch('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) { showToast(result.error || `Admin sign-in failed (${response.status}).`); return; }
+      const result = await readApiJson(response);
+      if (!response.ok) { showToast(result?.error || `Admin sign-in failed (${response.status}).`); return; }
       adminToken = result.token; isAdminAuthed = true;
       const ordersResponse = await apiFetch('/api/orders');
-      if (ordersResponse.ok) savedOrders = await ordersResponse.json();
+      if (ordersResponse.ok) savedOrders = await readApiJson(ordersResponse) || [];
       try { localStorage.setItem(ORDERS_KEY, JSON.stringify(savedOrders)); } catch {}
       e.target.reset(); openAdminModal(); showToast('Kitchen & QR Panel unlocked!');
     } catch { showToast('Could not reach the admin login service. Please reload the page and try again.'); }
@@ -774,7 +780,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   on('generateAllQrBtn', 'click', () => { renderTableQrCards(); showToast('QR codes updated!'); });
   on('printAllQrBtn', 'click', () => printQRs(tableNumbers));
   on('refreshOrdersBtn', 'click', async () => {
-    try { const response = await apiFetch('/api/orders'); if (!response.ok) throw new Error('Could not load orders.'); savedOrders = await response.json(); renderAdminOrders(); showToast('Orders refreshed.'); }
+    try { const response = await apiFetch('/api/orders'); if (!response.ok) throw new Error('Could not load orders.'); savedOrders = await readApiJson(response) || []; renderAdminOrders(); showToast('Orders refreshed.'); }
     catch (error) { showToast(error.message); }
   });
   on(qrCardsGrid, 'click', (e) => {
@@ -785,7 +791,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     settings.whatsapp = byId('adminWaInput').value.replace(/\D/g, '') || '918290002007';
     try {
       const response = await apiFetch('/api/settings', { method: 'POST', body: JSON.stringify(settings) });
-      if (response.ok) settings = await response.json();
+      if (response.ok) settings = await readApiJson(response);
       else showToast('Could not save settings to the server.');
     } catch { /* Local file preview can still keep its settings locally. */ }
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {}
@@ -798,8 +804,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!ord) return;
       try {
         const response = await apiFetch(`/api/orders/${encodeURIComponent(ord.id)}/payment`, { method: 'PATCH', body: JSON.stringify({ paymentStatus: paymentSelect.value }) });
-        const updated = await response.json();
-        if (!response.ok) throw new Error(updated.error || 'Could not update payment confirmation.');
+        const updated = await readApiJson(response);
+        if (!response.ok) throw new Error(updated?.error || 'Could not update payment confirmation.');
         Object.assign(ord, updated); renderAdminOrders(); showToast(`Payment ${ord.code}: ${ord.paymentStatus}`);
       } catch (error) { paymentSelect.value = ord.paymentStatus; showToast(error.message); }
       return;
@@ -812,7 +818,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (window.location.protocol !== 'file:') {
         const response = await apiFetch(`/api/orders/${encodeURIComponent(ord.id)}/status`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) });
         if (!response.ok) throw new Error('Server could not update this order.');
-        const updatedOrder = await response.json();
+        const updatedOrder = await readApiJson(response);
         ord.whatsappReceipt = updatedOrder.whatsappReceipt;
       }
       ord.status = select.value;
