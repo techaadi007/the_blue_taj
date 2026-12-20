@@ -23,6 +23,7 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const GALLERY_FILE = path.join(DATA_DIR, 'gallery.json');
 const PORT = Number(process.env.PORT) || 3000;
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'THE_BLUE_TAJ';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (process.env.VERCEL ? '' : randomBytes(24).toString('base64url'));
 const DEFAULT_SETTINGS = { whatsapp: '918290002007', deliveryFee: 40, owners: 'Puneet Chugh & Narender Chugh', contactPhones: ['917220002007', '918290002007'] };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
@@ -135,7 +136,7 @@ async function route(req, res) {
   if (req.method === 'POST' && pathname === '/api/admin/login') {
     if (!ADMIN_PASSWORD) return sendJson(res, 503, { error: 'Set ADMIN_PASSWORD in the Vercel project environment variables before using the admin panel.' });
     const input = await readBody(req);
-    if (cleanText(input.username, 100) !== 'admin' || String(input.password || '') !== ADMIN_PASSWORD) return sendJson(res, 401, { error: 'Wrong admin username or password.' });
+    if (cleanText(input.username, 100) !== ADMIN_USERNAME || String(input.password || '') !== ADMIN_PASSWORD) return sendJson(res, 401, { error: 'Wrong admin username or password.' });
     const token = randomUUID();
     adminSessions.set(token, Date.now() + 12 * 60 * 60 * 1000);
     return sendJson(res, 200, { token, expiresIn: 43200 });

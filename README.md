@@ -6,17 +6,17 @@ The front end reads its catalog from `menu-data.js`. The Node server uses the sa
 
 1. Install Node.js 20 or newer.
 2. In this folder, run `npm install`.
-3. Copy `.env.example` to `.env` and set a private `ADMIN_PASSWORD`.
+3. Copy `.env.example` to `.env`; set a private `ADMIN_PASSWORD` (username defaults to `THE_BLUE_TAJ`).
 4. Run `npm start`.
 5. Open `http://localhost:3000`.
 
 ## Deploy to Vercel
 
-`index.html` is the Vercel entry page and `api/[...path].js` adapts the existing Node routes to Vercel Functions. Set `ADMIN_PASSWORD` in the Vercel project's Production and Preview environment variables before using `/admin.html`. Add the WhatsApp and Razorpay variables there only if those integrations are configured. Do not commit `.env` or production credentials.
+`index.html` is the Vercel entry page and `api/[...path].js` adapts the existing Node routes to Vercel Functions. Set `ADMIN_PASSWORD` as a Vercel Secret in the Production environment before using `/admin.html`. `ADMIN_USERNAME` defaults to `THE_BLUE_TAJ`. Add the WhatsApp and Razorpay variables there only if those integrations are configured. Do not commit `.env` or production credentials.
 
 The JSON-file order store is intended for local development. On Vercel it can only use temporary `/tmp` storage, which is not durable or shared between serverless instances. Configure persistent Supabase storage before accepting real orders; apply the migration in `supabase/migrations/` and connect the project credentials as server-only environment variables.
 
-Kitchen admin username is `admin`; its password is the `ADMIN_PASSWORD` value in `.env`. If it is unset, the server creates and prints a random temporary password each time it starts. The server listens on this computer only by default. Set `HOST=0.0.0.0` only when you want other devices on your local network to connect, and choose a strong `ADMIN_PASSWORD` first.
+Kitchen admin username is `ADMIN_USERNAME` (default `THE_BLUE_TAJ`); its password is the private `ADMIN_PASSWORD` value in `.env`. If it is unset locally, the server creates and prints a random temporary password each time it starts. The server listens on this computer only by default. Set `HOST=0.0.0.0` only when you want other devices on your local network to connect, and choose a strong `ADMIN_PASSWORD` first.
 
 ## Included backend
 
