@@ -1,0 +1,16 @@
+{
+  "name": "blue-taj-restaurant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Blue Taj restaurant menu, QR ordering and billing backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

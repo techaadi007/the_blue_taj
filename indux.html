@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLUE TAJ — Royal Dining & Smart Table Ordering</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="cursor-dot" id="cursorDot"></div>
+  <div class="cursor-ring" id="cursorRing"></div>
+
+  <!-- UNIFIED DARK OBSIDIAN & MOLTEN EMBER ANIMATED BACKGROUND -->
+  <div class="unified-bg" aria-hidden="true">
+    <div class="bg-scroll-layer" id="bgScrollLayer">
+      <svg class="bg-orbit-svg" id="bgOrbitSvg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="bgArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#ff6a22" stop-opacity="0.22" />
+            <stop offset="50%" stop-color="#f4b266" stop-opacity="0.09" />
+            <stop offset="100%" stop-color="#ff6a22" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        <circle cx="340" cy="430" r="560" fill="none" stroke="url(#bgArcGrad)" stroke-width="140" />
+        <circle cx="340" cy="430" r="395" fill="none" stroke="rgba(255,134,62,0.14)" stroke-width="2" stroke-dasharray="10 14" class="orbit-ring-dashed" />
+        <circle cx="1180" cy="680" r="300" fill="none" stroke="rgba(255,106,34,0.08)" stroke-width="46" />
+      </svg>
+      <div class="bg-orb orb-1" id="orb1"></div>
+      <div class="bg-orb orb-2" id="orb2"></div>
+      <div class="bg-orb orb-3" id="orb3"></div>
+    </div>
+    <canvas id="bgParticles"></canvas>
+  </div>
+
+  <!-- NAVBAR -->
+  <header class="navbar" id="navbar">
+    <div class="nav-container">
+      <a href="#home" class="brand-logo" id="brandHomeLink">
+        <span class="brand-emblem"><i class="fa-solid fa-fire-flame-curved"></i></span>
+        <div class="logo-text">
+          <span class="logo-title">BLUE TAJ</span>
+          <span class="logo-sub">ROYAL DINING</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#home" class="nav-link active" id="navHomeLink">HOME</a>
+        <a href="#categoriesSection" class="nav-link" id="navCatLink">CATEGORIES</a>
+        <a href="#homeMenuSection" class="nav-link" id="navMenuLink">MENU</a>
+        <a href="#directOrderSection" class="nav-link" id="navOrderLink">TABLE / TAKEAWAY</a>
+        <a href="#gallery" class="nav-link">GALLERY</a>
+        <a href="#reviews" class="nav-link">FEEDBACK</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="openAdminBtn" title="Kitchen Orders & Table QR Codes">
+          <i class="fa-solid fa-qrcode"></i>
+        </button>
+        <button type="button" class="icon-btn" id="navCartJumpBtn" title="Your Order Cart">
+          <i class="fa-solid fa-bag-shopping"></i>
+          <span class="cart-badge" id="navCartCount">0</span>
+        </button>
+        <button type="button" class="mobile-toggle" id="mobileToggle" aria-label="Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- QR TABLE AUTO-DETECT BANNER -->
+  <div class="qr-active-banner hidden" id="qrActiveBanner">
+    <div class="container qr-banner-inner">
+      <div class="qr-banner-left">
+        <span class="pulse-dot"></span>
+        <span>QR Verified: Ordering directly to <strong id="qrBannerTableName">Table T1</strong> — No waiter needed!</span>
+      </div>
+      <div class="qr-banner-actions">
+        <button type="button" class="btn-ember btn-sm" id="qrJumpOrderBtn">Order Now</button>
+        <button type="button" class="qr-dismiss-btn" id="qrDismissBannerBtn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW 1: HOMEPAGE -->
+  <main id="homeView">
+
+    <!-- EDITORIAL HERO SECTION (BLUE TAJ CREDITS — DARK EMBER THEME) -->
+    <section class="editorial-hero" id="home">
+      <div class="hero-corner-spice top-left" aria-hidden="true">
+        <img src="https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=400&q=80" alt="" />
+      </div>
+      <div class="hero-corner-spice top-right" aria-hidden="true">
+        <img src="https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=400&q=80" alt="" />
+      </div>
+
+      <div class="container ed-hero-grid">
+        <div class="ed-hero-copy">
+          <div class="ed-hero-badge">
+            <span class="pulse-dot"></span>
+            <span>BLUE TAJ • ROYAL KITCHEN & SMART TABLE ORDERING</span>
+          </div>
+          <h1 class="ed-hero-title">Welcome to <span class="ember-grad-text">Blue Taj.</span></h1>
+          <h2 class="ed-hero-sub">Life is so endlessly delicious.</h2>
+          <p class="ed-hero-desc">
+            From royal Rajasthani feasts and smoky Punjabi tandoor platters to crispy South Indian dosas, sizzling Chinese wok specials, and chilled artisan drinks — every plate at <strong>BLUE TAJ</strong> is crafted fresh and served directly to your table or doorstep.
+          </p>
+
+          <div class="ed-hero-cta">
+            <a href="#categoriesSection" class="btn-ember btn-lg">Explore Now <i class="fa-solid fa-arrow-right"></i></a>
+            <button type="button" class="btn-outline btn-lg" id="heroDineInBtn"><i class="fa-solid fa-qrcode"></i> Table In-Order</button>
+            <button type="button" class="btn-ghost" id="heroTakeawayBtn"><i class="fa-solid fa-bag-shopping"></i> Takeaway</button>
+          </div>
+
+          <div class="ed-hero-credits">
+            <div class="credit-stat"><strong>BLUE TAJ</strong><span>Signature Hospitality</span></div>
+            <div class="credit-sep"></div>
+            <div class="credit-stat"><strong>9 CATEGORIES</strong><span>176 Menu Items</span></div>
+            <div class="credit-sep"></div>
+            <div class="credit-stat"><strong>QR TABLE</strong><span>Zero-Wait Ordering</span></div>
+          </div>
+        </div>
+
+        <div class="ed-hero-visual">
+          <div class="ed-visual-halo"></div>
+          <div class="ed-orbit-ring-deco"></div>
+          <div class="ed-main-platter" id="heroMainPlatter">
+            <img src="https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=950&q=85" alt="Blue Taj Signature Platter" />
+          </div>
+          <div class="ed-dip-bowl" id="heroDipBowl">
+            <img src="https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=450&q=80" alt="Blue Taj Gravy" />
+          </div>
+          <div class="ed-floating-credit glass-card tilt-card">
+            <div class="fc-stars">★★★★★ <span>4.9</span></div>
+            <strong>Blue Taj Chef's Royal Thali</strong>
+            <span>Freshly Prepared • Direct to Table</span>
+          </div>
+        </div>
+      </div>
+
+      <a href="#categoriesSection" class="scroll-cue">
+        <div class="mouse-shell"><span class="mouse-dot"></span></div>
+        <span>What's on our Plate</span>
+      </a>
+    </section>
+
+    <!-- MENU CATEGORY ORBITAL SHOWCASE -->
+    <section class="section" id="categoriesSection">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">CURATED CUISINES</span>
+          <h2 class="section-title">Explore Our Categories</h2>
+          <p class="section-subtitle">Tap any category to enter its exclusive menu & food order page</p>
+        </div>
+        <div id="categoriesShowcaseMount"></div>
+      </div>
+    </section>
+
+    <!-- SIGNATURE ORBITAL MENU -->
+    <section class="section" id="homeMenuSection">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">BLUE TAJ KITCHEN</span>
+          <h2 class="section-title">Our Signature Menu</h2>
+          <p class="section-subtitle">Explore every cuisine with our interactive orbital menu showcase</p>
+        </div>
+        <div class="filter-tabs" id="homeMenuCatTabs"></div>
+        <div id="homeMenuMount"></div>
+        <div class="menu-price-strip" id="homeMenuIndexStrip"></div>
+      </div>
+    </section>
+
+    <!-- DIRECT HOTEL TABLE IN-ORDER & TAKEAWAY -->
+    <section class="section" id="directOrderSection">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">NO WAITER WAIT • DIRECT TO KITCHEN</span>
+          <h2 class="section-title">Table In-Order & Takeaway</h2>
+          <p class="section-subtitle">Scan your table QR or select your table below to order directly from BLUE TAJ kitchen</p>
+        </div>
+
+        <div class="order-mode-switcher" id="orderModeSwitcher">
+          <button type="button" class="mode-card active" id="modeDineInBtn">
+            <div class="mode-icon"><i class="fa-solid fa-utensils"></i></div>
+            <div class="mode-text">
+              <h3>In-Order (Hotel Table)</h3>
+              <span>Sitting inside BLUE TAJ? Select Table No. & order direct</span>
+            </div>
+          </button>
+          <button type="button" class="mode-card" id="modeTakeawayBtn">
+            <div class="mode-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+            <div class="mode-text">
+              <h3>Takeaway / Delivery</h3>
+              <span>Counter pickup or home delivery right to your doorstep</span>
+            </div>
+          </button>
+        </div>
+
+        <div class="direct-order-grid glass-card" id="directOrderWorkspace">
+          <div>
+            <div class="browser-top-controls">
+              <div class="browser-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="orderMenuSearch" placeholder="Search dishes (Dosa, Paneer, Thali, Mojito, Noodles)..." />
+              </div>
+              <div class="browser-cat-pills" id="orderBrowserCatTabs"></div>
+            </div>
+            <div class="browser-dishes-list" id="orderBrowserList"></div>
+          </div>
+
+          <div class="order-checkout-panel">
+            <div class="checkout-header">
+              <h3 id="checkoutPanelTitle"><i class="fa-solid fa-utensils"></i> Direct Table Order</h3>
+              <span class="checkout-pill" id="checkoutModeBadge">IN-ORDER</span>
+            </div>
+
+            <div class="selected-cart-box">
+              <div class="selected-cart-head">
+                <span>Selected Dishes</span>
+                <button type="button" class="clear-cart-link" id="clearCartBtn">Clear All</button>
+              </div>
+              <div class="cart-items-container" id="cartItemsContainer"></div>
+            </div>
+
+            <form id="directOrderForm" novalidate>
+              <div id="dineInFormFields">
+                <div class="form-field">
+                  <label>Select Your Table Number *</label>
+                  <div class="table-chips-grid" id="tableChipsGrid"></div>
+                  <input type="text" id="selectedTableInput" value="T1" placeholder="Or enter custom Table No." />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="orderCustName">Your Name *</label>
+                    <input type="text" id="orderCustName" placeholder="e.g., Rahul" />
+                  </div>
+                  <div class="form-field">
+                    <label for="orderGuestCount">Guests</label>
+                    <input type="number" id="orderGuestCount" min="1" max="25" value="2" />
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="orderCustPhone">Mobile Number *</label>
+                  <input type="tel" id="orderCustPhone" placeholder="10-digit mobile number" maxlength="15" />
+                </div>
+              </div>
+
+              <div id="takeawayFormFields" class="hidden">
+                <div class="form-field">
+                  <label>Pickup or Home Delivery *</label>
+                  <div class="fulfillment-toggle">
+                    <label class="fulfill-pill active" id="pillPickup">
+                      <input type="radio" name="fulfillType" value="Pickup" checked />
+                      <i class="fa-solid fa-store"></i> Self Pickup
+                    </label>
+                    <label class="fulfill-pill" id="pillDelivery">
+                      <input type="radio" name="fulfillType" value="Delivery" />
+                      <i class="fa-solid fa-motorcycle"></i> Delivery
+                    </label>
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="takeawayName">Full Name *</label>
+                    <input type="text" id="takeawayName" placeholder="Your full name" />
+                  </div>
+                  <div class="form-field">
+                    <label for="takeawayPhone">Mobile Number *</label>
+                    <input type="tel" id="takeawayPhone" placeholder="10-digit mobile" maxlength="15" />
+                  </div>
+                </div>
+                <div id="deliveryAddressFields" class="hidden">
+                  <div class="form-field">
+                    <label for="takeawayAddress">Full Delivery Address *</label>
+                    <textarea id="takeawayAddress" rows="2" placeholder="House No., Street, Landmark, City"></textarea>
+                  </div>
+                </div>
+                <div class="form-field" id="takeawayPaymentFields">
+                  <label>Payment Method *</label>
+                  <div class="fulfillment-toggle payment-choice">
+                    <label class="fulfill-pill active" id="pillCod"><input type="radio" name="paymentMethod" value="cod" checked /><i class="fa-solid fa-money-bill-wave"></i> Cash on Delivery</label>
+                    <label class="fulfill-pill" id="pillOnline"><input type="radio" name="paymentMethod" value="online" disabled /><i class="fa-solid fa-credit-card"></i> Pay Online</label>
+                  </div>
+                  <small class="muted-text" id="onlinePaymentHint">Online payments will appear here when the payment gateway is configured.</small>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="orderSpecialNotes">Cooking Instructions (Optional)</label>
+                <input type="text" id="orderSpecialNotes" placeholder="Less spicy, Jain food, extra butter..." />
+              </div>
+
+              <div class="bill-summary-box">
+                <div class="bill-row"><span>Subtotal</span><span id="billSubtotal">₹0</span></div>
+                <div class="bill-row hidden" id="billDeliveryRow"><span>Delivery Charge</span><span id="billDeliveryFee">₹40</span></div>
+                <div class="bill-row grand"><span>Total Payable</span><span id="billTotal">₹0</span></div>
+              </div>
+
+          <button type="submit" class="btn-ember btn-lg full-width" id="placeOrderBtn">
+                <i class="fa-solid fa-paper-plane"></i> Send Order to Kitchen
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div class="order-success-panel glass-card hidden" id="orderSuccessPanel">
+          <div class="success-badge-ring"><i class="fa-solid fa-check"></i></div>
+          <h2>Order Sent to BLUE TAJ Kitchen!</h2>
+          <p class="order-code-display">Order ID: <strong id="successOrderCode">BT-000000</strong></p>
+          <p class="muted-text">Your order is saved in our Kitchen Dashboard. Tap below to send a quick WhatsApp copy as well.</p>
+          <div class="success-receipt" id="successReceiptDetails"></div>
+          <div class="success-btn-row">
+            <button type="button" class="btn-outline" id="printReceiptBtn"><i class="fa-solid fa-print"></i> Print Bill</button>
+            <a href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp" id="successWhatsappLink">
+              <i class="fa-brands fa-whatsapp"></i> Send Order on WhatsApp
+            </a>
+            <button type="button" class="btn-outline" id="placeAnotherOrderBtn"><i class="fa-solid fa-plus"></i> Place Another Order</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- VIEW 2: DEDICATED CATEGORY PAGE -->
+  <div id="categoryPageView" class="hidden-view">
+    <div class="cat-topbar">
+      <div class="container cat-topbar-inner">
+        <button type="button" class="btn-outline" id="backToHomeBtn"><i class="fa-solid fa-arrow-left"></i> Back to Home</button>
+        <div class="cat-quick-switcher" id="catQuickSwitcher"></div>
+      </div>
+    </div>
+
+    <section class="section category-menu-section" id="catMenuSection">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">BLUE TAJ EXCLUSIVE</span>
+          <h2 class="section-title" id="catMenuHeading">South Indian Menu</h2>
+          <p class="section-subtitle" id="catMenuSub">Exclusive specialties</p>
+        </div>
+        <div id="catMenuMount"></div>
+        <div class="menu-price-strip" id="catMenuIndexStrip"></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">DIRECT TABLE / TAKEAWAY</span>
+          <h2 class="section-title" id="catOrderHeading">Order Online</h2>
+          <p class="section-subtitle">Add dishes below and send directly to kitchen</p>
+        </div>
+        <div class="glass-card cat-order-panel">
+          <div class="browser-dishes-list" id="catOnlyOrderList"></div>
+          <div class="cat-order-cta-bar">
+            <div><span class="muted-text">Current Cart Total:</span> <strong id="catMiniCartTotal" style="font-size:1.3rem;color:#f4b266;margin-left:8px;">₹0</strong></div>
+            <button type="button" class="btn-ember" id="proceedFromCatOrderBtn">Complete Table / Takeaway Order <i class="fa-solid fa-arrow-right"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- GALLERY -->
+  <section class="section" id="gallery">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-kicker">INSIDE BLUE TAJ</span>
+        <h2 class="section-title">Our Gallery</h2>
+        <p class="section-subtitle">A glimpse of our fire-crafted culinary world</p>
+      </div>
+      <div class="filter-tabs" id="galleryFilterTabs">
+        <button type="button" class="filter-pill active" data-gallery="ambience">Ambience</button>
+      </div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+  </section>
+
+  <!-- REVIEWS & FEEDBACK -->
+  <section class="section" id="reviews">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-kicker">GUEST STORIES</span>
+        <h2 class="section-title">Guest Feedback & Reviews</h2>
+        <p class="section-subtitle">What our guests say about Blue Taj</p>
+      </div>
+      <div class="reviews-slider-wrap">
+        <button type="button" class="slider-arrow" id="reviewPrevBtn"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="reviews-grid" id="reviewsGrid"></div>
+        <button type="button" class="slider-arrow" id="reviewNextBtn"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+      <div class="feedback-form-wrap glass-card">
+        <h3>Share Your Feedback</h3>
+        <form id="feedbackForm" class="feedback-form-grid">
+          <input type="text" id="fbName" placeholder="Your Name *" required />
+          <select id="fbRating" required>
+            <option value="5">★★★★★ — Excellent</option>
+            <option value="4">★★★★☆ — Very Good</option>
+            <option value="3">★★★☆☆ — Good</option>
+          </select>
+          <input type="text" id="fbMessage" placeholder="Write your experience with Blue Taj... *" required />
+          <button type="submit" class="btn-ember">Submit <i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer" id="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a href="#home" class="brand-logo" id="footerHomeLink">
+            <span class="brand-emblem"><i class="fa-solid fa-fire-flame-curved"></i></span>
+            <div class="logo-text">
+              <span class="logo-title">BLUE TAJ</span>
+              <span class="logo-sub">ROYAL DINING</span>
+            </div>
+          </a>
+          <p>Where royal fire meets timeless taste.<br />Only at Blue Taj.</p>
+          <div class="social-links">
+            <a href="#" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a>
+            <a href="#" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
+            <a href="#" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+          </div>
+        </div>
+        <div class="footer-col">
+          <h4>Food Categories</h4>
+          <ul id="footerCatLinks">
+            <li><a href="#" data-open-cat="tandoor-combos">Tandoor & Combos</a></li>
+            <li><a href="#" data-open-cat="breakfast">Breakfast</a></li>
+            <li><a href="#" data-open-cat="veg-curries">Veg Curries</a></li>
+            <li><a href="#" data-open-cat="beverages">Beverages</a></li>
+            <li><a href="#" data-open-cat="chinese">Chinese</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Quick Links</h4>
+          <ul>
+            <li><a href="#home" id="footerQuickHome">Home</a></li>
+            <li><a href="#categoriesSection">Categories</a></li>
+            <li><a href="#directOrderSection">Table / Takeaway</a></li>
+            <li><a href="#gallery">Gallery</a></li>
+            <li><a href="#" id="footerAdminLink"><i class="fa-solid fa-qrcode"></i> Kitchen & Table QRs</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Contact Us</h4>
+          <ul class="contact-list">
+            <li><i class="fa-solid fa-user-group"></i> Owners: Puneet Chugh &amp; Narender Chugh</li>
+            <li><i class="fa-brands fa-whatsapp"></i> <a href="https://wa.me/917220002007">+91 72200 02007</a></li>
+            <li><i class="fa-brands fa-whatsapp"></i> <a href="https://wa.me/918290002007">+91 82900 02007</a></li>
+            <li><i class="fa-solid fa-phone"></i> +91 94145 05898</li>
+            <li><i class="fa-solid fa-phone"></i> +91 97828 86409</li>
+            <li><i class="fa-solid fa-location-dot"></i> Near New Bus Stand, Anupgarh</li>
+            <li><i class="fa-solid fa-location-dot"></i> Royal Heritage Road, Rajasthan, India</li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 BLUE TAJ Restaurant. All Rights Reserved.</p>
+        <button type="button" class="back-to-top" id="backToTopBtn"><i class="fa-solid fa-arrow-up"></i> Back to Top</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- LIGHTBOX MODAL -->
+  <div class="modal-backdrop hidden-view" id="lightboxModal">
+    <button type="button" class="modal-close-float" id="lightboxCloseBtn"><i class="fa-solid fa-xmark"></i></button>
+    <div class="lightbox-inner">
+      <img id="lightboxImg" src="" alt="Preview" />
+      <h4 id="lightboxTitle"></h4>
+    </div>
+  </div>
+
+  <!-- KITCHEN ADMIN & PRINTABLE TABLE QR MODAL -->
+  <div class="modal-backdrop hidden-view" id="adminModal">
+    <div class="admin-modal-box glass-card">
+      <div class="admin-modal-head">
+        <h3><i class="fa-solid fa-sliders"></i> BLUE TAJ — Restaurant Admin</h3>
+        <button type="button" class="modal-x-btn" id="closeAdminModalBtn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div id="adminLoginGate">
+        <p class="muted-text" style="margin-bottom:14px;">Sign in with the admin password configured in your server <code>.env</code> file.</p>
+        <form id="adminLoginForm" class="admin-login-row">
+          <input type="text" id="adminUserIn" placeholder="Username (admin)" required />
+          <input type="password" id="adminPassIn" placeholder="Password (admin123)" required />
+          <button type="submit" class="btn-ember">Unlock</button>
+        </form>
+      </div>
+
+      <div id="adminPanelContent" class="hidden-view">
+        <div class="admin-subtabs">
+          <button type="button" class="admin-subtab active" data-atab="orders"><i class="fa-solid fa-receipt"></i> Live Orders</button>
+          <button type="button" class="admin-subtab" data-atab="qr"><i class="fa-solid fa-qrcode"></i> Table QR Codes (T1–T10)</button>
+          <button type="button" class="admin-subtab" data-atab="menu"><i class="fa-solid fa-utensils"></i> Menu Editor</button>
+          <button type="button" class="admin-subtab" data-atab="gallery"><i class="fa-regular fa-images"></i> Gallery Editor</button>
+          <button type="button" class="btn-outline btn-sm" id="adminLogoutBtn" style="margin-left:auto;">Logout</button>
+        </div>
+
+        <div id="adminOrdersTab">
+          <div class="admin-kpis" id="adminKpis"></div>
+          <div class="admin-settings-bar">
+            <label>WhatsApp No: <input type="text" id="adminWaInput" value="919876543210" /></label>
+            <button type="button" class="btn-ember btn-sm" id="saveAdminSettingsBtn">Save Settings</button>
+            <button type="button" class="btn-outline btn-sm" id="refreshOrdersBtn"><i class="fa-solid fa-rotate"></i> Refresh orders</button>
+          </div>
+          <div class="table-wrap" id="adminOrdersTableWrap"></div>
+        </div>
+
+        <div id="adminQrTab" class="hidden-view">
+          <div class="qr-toolbar">
+            <div class="qr-url-field">
+              <label for="qrBaseUrlInput">Website URL (paste hosted link before printing):</label>
+              <input type="url" id="qrBaseUrlInput" placeholder="https://bluetaj-restaurant.com/" />
+            </div>
+            <button type="button" class="btn-outline btn-sm" id="generateAllQrBtn">Refresh QRs</button>
+            <button type="button" class="btn-ember btn-sm" id="printAllQrBtn"><i class="fa-solid fa-print"></i> Print All Tables</button>
+          </div>
+          <div class="qr-cards-grid" id="qrCardsGrid"></div>
+        </div>
+
+        <div id="adminMenuTab" class="hidden-view">
+          <h4 class="admin-editor-title">Menu items</h4>
+          <div class="admin-editor-toolbar"><label>Category <select id="adminMenuCategory"></select></label><button type="button" class="btn-ember btn-sm" id="addMenuItemBtn"><i class="fa-solid fa-plus"></i> Add item</button></div>
+          <form id="menuItemForm" class="admin-editor-form hidden">
+            <input type="hidden" id="menuItemId" />
+            <label>Dish name<input id="menuItemName" required maxlength="160" /></label>
+            <label>Price (₹)<input id="menuItemPrice" required type="number" min="0" step="1" /></label>
+            <label>Description<input id="menuItemDesc" maxlength="500" /></label>
+            <label>Image URL / asset path<input id="menuItemImg" placeholder="https://… or assets/…" /></label>
+            <div class="admin-editor-actions"><button class="btn-ember btn-sm" type="submit">Save item</button><button class="btn-outline btn-sm" type="button" id="cancelMenuItemBtn">Cancel</button></div>
+          </form>
+          <div class="admin-item-list" id="adminMenuItems"></div>
+          <button type="button" class="btn-ember btn-sm" id="saveMenuBtn">Save menu changes</button>
+        </div>
+
+        <div id="adminGalleryTab" class="hidden-view">
+          <h4 class="admin-editor-title">Gallery photos · Ambience</h4>
+          <form id="galleryItemForm" class="admin-editor-form">
+            <input type="hidden" id="galleryItemIndex" value="-1" />
+            <label>Photo title<input id="galleryItemTitle" required maxlength="160" /></label>
+            <label>Photo URL or local asset path<input id="galleryItemImg" required placeholder="assets/gallery/photo.jpg or https://…" /></label>
+            <div class="admin-editor-actions"><button class="btn-ember btn-sm" type="submit">Add photo</button><button class="btn-outline btn-sm hidden" type="button" id="cancelGalleryEditBtn">Cancel edit</button></div>
+          </form>
+          <div class="admin-gallery-list" id="adminGalleryItems"></div>
+          <button type="button" class="btn-ember btn-sm" id="saveGalleryBtn">Save gallery changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="cart-drawer-backdrop hidden" id="cartDrawerBackdrop" aria-hidden="true">
+    <aside class="cart-drawer" id="cartDrawer" role="dialog" aria-modal="true" aria-labelledby="cartDrawerTitle">
+      <div class="cart-drawer-head">
+        <div><span class="section-kicker">YOUR ORDER</span><h2 id="cartDrawerTitle">Shopping Bag</h2></div>
+        <button type="button" class="icon-btn cart-drawer-close" id="closeCartDrawerBtn" aria-label="Close bag"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="cart-drawer-items" id="cartDrawerItems"></div>
+      <div class="cart-drawer-total"><span>Estimated total</span><strong id="cartDrawerSubtotal">₹0</strong></div>
+      <button type="button" class="btn-ember btn-lg full-width" id="cartDrawerCheckoutBtn">Continue to checkout <i class="fa-solid fa-arrow-right"></i></button>
+    </aside>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="menu-data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

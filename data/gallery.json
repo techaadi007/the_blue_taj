@@ -1,0 +1,20 @@
+[
+  { "title": "Paneer tikka at Blue Taj", "category": "ambience", "img": "assets/gallery/paneer-tikka.jpg" },
+  { "title": "Pasta at Blue Taj", "category": "ambience", "img": "assets/gallery/white-sauce-pasta.jpg" },
+  { "title": "Blue Taj pizza", "category": "ambience", "img": "assets/gallery/blue-taj-pizza.jpg" },
+  { "title": "Restaurant seating", "category": "ambience", "img": "assets/gallery/restaurant-seating.jpg" },
+  { "title": "Cold coffee", "category": "ambience", "img": "assets/gallery/cold-coffee.jpg" },
+  { "title": "Blue Taj dining room", "category": "ambience", "img": "assets/gallery/dining-room.jpg" },
+  { "title": "Spiced guava mocktail", "category": "ambience", "img": "assets/gallery/guava-mocktail.jpg" },
+  { "title": "Bubblegum mocktail", "category": "ambience", "img": "assets/gallery/bubblegum-mocktail.jpg" },
+  { "title": "Green apple mojito", "category": "ambience", "img": "assets/gallery/green-apple-mojito.jpg" },
+  { "title": "Celebration dining room", "category": "ambience", "img": "assets/gallery/celebration-room.jpg" },
+  { "title": "Dining table setting", "category": "ambience", "img": "assets/gallery/dining-table.jpg" },
+  { "title": "Blue Taj entrance", "category": "ambience", "img": "assets/gallery/restaurant-front.jpg" },
+  { "title": "Restaurant interior", "category": "ambience", "img": "assets/gallery/interior-plants.jpg" },
+  { "title": "Restaurant dining and platter", "category": "ambience", "img": "assets/gallery/restaurant-platter.jpg" },
+  { "title": "Warm restaurant ambience", "category": "ambience", "img": "assets/gallery/warm-ambience.jpg" },
+  { "title": "Fresh vegetable wrap", "category": "ambience", "img": "assets/gallery/veg-wrap.jpg" },
+  { "title": "Fresh lemon soda", "category": "ambience", "img": "assets/gallery/lemon-soda.jpg" },
+  { "title": "Dining and dumplings", "category": "ambience", "img": "assets/gallery/restaurant-dumplings.jpg" }
+]
