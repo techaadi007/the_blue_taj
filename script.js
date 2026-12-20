@@ -754,14 +754,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     try {
       const response = await apiFetch('/api/admin/login', { method: 'POST', body: JSON.stringify({ username, password }) });
-      const result = await response.json();
-      if (!response.ok) { showToast(result.error || 'Admin sign-in failed.'); return; }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) { showToast(result.error || `Admin sign-in failed (${response.status}).`); return; }
       adminToken = result.token; isAdminAuthed = true;
       const ordersResponse = await apiFetch('/api/orders');
       if (ordersResponse.ok) savedOrders = await ordersResponse.json();
       try { localStorage.setItem(ORDERS_KEY, JSON.stringify(savedOrders)); } catch {}
       e.target.reset(); openAdminModal(); showToast('Kitchen & QR Panel unlocked!');
-    } catch { showToast('Order server is unavailable. Start it with npm start.'); }
+    } catch { showToast('Could not reach the admin login service. Please reload the page and try again.'); }
   });
   on('adminLogoutBtn', 'click', () => { isAdminAuthed = false; openAdminModal(); });
   document.querySelectorAll('.admin-subtab').forEach((b) => b.addEventListener('click', () => {

@@ -38,6 +38,25 @@ const readRawBody = (req) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 const readBody = async (req) => {
+  // Vercel's Node function adapter may provide an already-parsed req.body and
+  // consume the IncomingMessage stream before this shared handler sees it.
+  // Prefer that value so POST routes do not wait for a second stream read.
+  if (req.body !== undefined) {
+    const body = req.body;
+    if (Buffer.isBuffer(body)) {
+      if (body.length > 1024 * 1024) throw new Error('Request body is too large.');
+      try { return JSON.parse(body.toString('utf8') || '{}'); }
+      catch { throw new Error('Request body must be valid JSON.'); }
+    }
+    if (typeof body === 'string') {
+      if (Buffer.byteLength(body) > 1024 * 1024) throw new Error('Request body is too large.');
+      try { return JSON.parse(body || '{}'); }
+      catch { throw new Error('Request body must be valid JSON.'); }
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Request body must be a JSON object.');
+    if (Buffer.byteLength(JSON.stringify(body)) > 1024 * 1024) throw new Error('Request body is too large.');
+    return body;
+  }
   try { return JSON.parse((await readRawBody(req)).toString('utf8') || '{}'); }
   catch { throw new Error('Request body must be valid JSON.'); }
 };
