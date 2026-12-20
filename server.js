@@ -14,31 +14,15 @@ try {
   }
 } catch {}
 
+const storage = require('./storage');
+
 const ROOT = __dirname;
-// Vercel's deployment filesystem is read-only. /tmp is writable but ephemeral;
-// use it only as a compatibility fallback until a persistent database is configured.
-const DATA_DIR = process.env.VERCEL ? path.join('/tmp', 'blue-taj-data') : path.join(ROOT, 'data');
-const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
-const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
-const MENU_FILE = path.join(DATA_DIR, 'menu.json');
-const GALLERY_FILE = path.join(DATA_DIR, 'gallery.json');
 const PORT = Number(process.env.PORT) || 3000;
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'THE_BLUE_TAJ';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (process.env.VERCEL ? '' : randomBytes(24).toString('base64url'));
-const DEFAULT_SETTINGS = { whatsapp: '918290002007', deliveryFee: 40, owners: 'Puneet Chugh & Narender Chugh', contactPhones: ['917220002007', '918290002007'] };
+const DEFAULT_SETTINGS = storage.DEFAULT_SETTINGS;
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
-const adminSessions = new Map();
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-if (!fs.existsSync(ORDERS_FILE)) fs.writeFileSync(ORDERS_FILE, '[]\n');
-if (!fs.existsSync(SETTINGS_FILE)) fs.writeFileSync(SETTINGS_FILE, `${JSON.stringify(DEFAULT_SETTINGS, null, 2)}\n`);
-
-const readJson = (file, fallback) => {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
-};
-let currentMenu = readJson(MENU_FILE, menu);
-let currentGallery = readJson(GALLERY_FILE, []);
-const writeJson = (file, value) => fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 const sendJson = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
@@ -62,6 +46,21 @@ const constantTimeHexEqual = (a, b) => {
   return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 };
 const cleanText = (value, max = 240) => String(value ?? '').trim().slice(0, max);
+const createAdminToken = () => {
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + 12 * 60 * 60 * 1000 }), 'utf8').toString('base64url');
+  const signature = createHmac('sha256', ADMIN_PASSWORD).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+};
+const isValidAdminToken = (token) => {
+  if (!ADMIN_PASSWORD || typeof token !== 'string') return false;
+  const [payload, signature, extra] = token.split('.');
+  if (!payload || !signature || extra) return false;
+  const expected = createHmac('sha256', ADMIN_PASSWORD).update(payload).digest();
+  let supplied;
+  try { supplied = Buffer.from(signature, 'base64url'); } catch { return false; }
+  if (supplied.length !== expected.length || !timingSafeEqual(expected, supplied)) return false;
+  try { return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')).exp > Date.now(); } catch { return false; }
+};
 const calcBill = (items, mode, settings) => {
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const deliveryFee = mode === 'Takeaway (Delivery)' && subtotal > 0 ? Number(settings.deliveryFee) || 0 : 0;
@@ -111,10 +110,14 @@ async function route(req, res) {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = decodeURIComponent(url.pathname);
 
-  if (req.method === 'GET' && pathname === '/api/menu') return sendJson(res, 200, currentMenu);
-  if (req.method === 'GET' && pathname === '/api/gallery') return sendJson(res, 200, currentGallery);
+  if (req.method === 'GET' && pathname === '/api/health') {
+    const health = await storage.health();
+    return sendJson(res, health.ok ? 200 : 503, { status: health.ok ? 'ok' : 'degraded', storage: health.storage });
+  }
+  if (req.method === 'GET' && pathname === '/api/menu') return sendJson(res, 200, await storage.getMenu());
+  if (req.method === 'GET' && pathname === '/api/gallery') return sendJson(res, 200, await storage.getGallery());
   if (req.method === 'GET' && pathname === '/api/payment-config') return sendJson(res, 200, { onlineEnabled: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) });
-  if (req.method === 'GET' && pathname === '/api/settings') return sendJson(res, 200, { ...DEFAULT_SETTINGS, ...readJson(SETTINGS_FILE, {}) });
+  if (req.method === 'GET' && pathname === '/api/settings') return sendJson(res, 200, await storage.getSettings());
   if (req.method === 'POST' && pathname === '/api/webhooks/razorpay') {
     const raw = await readRawBody(req), secret = process.env.RAZORPAY_WEBHOOK_SECRET;
     if (!secret) return sendJson(res, 503, { error: 'Payment webhook secret is not configured.' });
@@ -125,11 +128,11 @@ async function route(req, res) {
     try { event = JSON.parse(raw.toString('utf8')); } catch { return sendJson(res, 400, { error: 'Invalid webhook payload.' }); }
     const entity = event.payload?.payment?.entity;
     if (entity?.order_id && ['payment.captured', 'order.paid'].includes(event.event)) {
-      const orders = readJson(ORDERS_FILE, []), order = orders.find((item) => item.gatewayOrderId === entity.order_id);
-      if (order) { order.gatewayPaymentId = entity.id; order.paymentStatus = 'Paid'; order.status = 'Pending'; order.paidAt ||= new Date().toISOString(); writeJson(ORDERS_FILE, orders); }
+      const order = await storage.getOrderByGatewayId(entity.order_id);
+      if (order) await storage.updateOrder(order.id, { gatewayPaymentId: entity.id, paymentStatus: 'Paid', status: 'Pending', paidAt: order.paidAt || new Date().toISOString() });
     } else if (entity?.order_id && event.event === 'payment.failed') {
-      const orders = readJson(ORDERS_FILE, []), order = orders.find((item) => item.gatewayOrderId === entity.order_id);
-      if (order && order.paymentStatus !== 'Paid') { order.paymentStatus = 'Failed'; writeJson(ORDERS_FILE, orders); }
+      const order = await storage.getOrderByGatewayId(entity.order_id);
+      if (order && order.paymentStatus !== 'Paid') await storage.updateOrder(order.id, { paymentStatus: 'Failed' });
     }
     return sendJson(res, 200, { received: true });
   }
@@ -137,8 +140,7 @@ async function route(req, res) {
     if (!ADMIN_PASSWORD) return sendJson(res, 503, { error: 'Set ADMIN_PASSWORD in the Vercel project environment variables before using the admin panel.' });
     const input = await readBody(req);
     if (cleanText(input.username, 100) !== ADMIN_USERNAME || String(input.password || '') !== ADMIN_PASSWORD) return sendJson(res, 401, { error: 'Wrong admin username or password.' });
-    const token = randomUUID();
-    adminSessions.set(token, Date.now() + 12 * 60 * 60 * 1000);
+    const token = createAdminToken();
     return sendJson(res, 200, { token, expiresIn: 43200 });
   }
   const protectedRoute = (req.method === 'GET' && pathname === '/api/orders')
@@ -148,8 +150,7 @@ async function route(req, res) {
     || (req.method === 'PATCH' && /^\/api\/orders\/[^/]+\/status$/.test(pathname));
   if (protectedRoute) {
     const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const expiresAt = adminSessions.get(token);
-    if (!expiresAt || expiresAt < Date.now()) { adminSessions.delete(token); return sendJson(res, 401, { error: 'Kitchen admin sign-in is required.' }); }
+    if (!isValidAdminToken(token)) return sendJson(res, 401, { error: 'Kitchen admin sign-in is required.' });
   }
   if (req.method === 'PUT' && pathname === '/api/admin/menu') {
     const input = await readBody(req);
@@ -164,15 +165,13 @@ async function route(req, res) {
         ids.add(dish.id);
       }
     }
-    currentMenu = input; writeJson(MENU_FILE, currentMenu);
-    return sendJson(res, 200, currentMenu);
+    return sendJson(res, 200, await storage.setMenu(input));
   }
   if (req.method === 'PUT' && pathname === '/api/admin/gallery') {
     const input = await readBody(req);
     if (!Array.isArray(input) || input.length > 100 || input.some((item) => !item || typeof item.title !== 'string' || typeof item.img !== 'string' || !/^(assets\/|https:\/\/)/.test(item.img))) return sendJson(res, 400, { error: 'Gallery items need a title and a local asset or HTTPS image URL.' });
-    currentGallery = input.map((item) => ({ title: cleanText(item.title, 160), img: cleanText(item.img, 1000), category: 'ambience' }));
-    writeJson(GALLERY_FILE, currentGallery);
-    return sendJson(res, 200, currentGallery);
+    const gallery = input.map((item) => ({ title: cleanText(item.title, 160), img: cleanText(item.img, 1000), category: 'ambience' }));
+    return sendJson(res, 200, await storage.setGallery(gallery));
   }
   if (req.method === 'POST' && pathname === '/api/settings') {
     const input = await readBody(req);
@@ -182,10 +181,9 @@ async function route(req, res) {
       owners: DEFAULT_SETTINGS.owners,
       contactPhones: DEFAULT_SETTINGS.contactPhones
     };
-    writeJson(SETTINGS_FILE, settings);
-    return sendJson(res, 200, settings);
+    return sendJson(res, 200, await storage.setSettings(settings));
   }
-  if (req.method === 'GET' && pathname === '/api/orders') return sendJson(res, 200, readJson(ORDERS_FILE, []));
+  if (req.method === 'GET' && pathname === '/api/orders') return sendJson(res, 200, await storage.listOrders());
 
   if (req.method === 'POST' && pathname === '/api/orders') {
     const input = await readBody(req);
@@ -203,6 +201,7 @@ async function route(req, res) {
     if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100) return sendJson(res, 400, { error: 'Add menu items before checkout.' });
 
     const items = [];
+    const currentMenu = await storage.getMenu();
     const DISHES = new Map(currentMenu.flatMap((category) => category.dishes.map((dish) => [dish.id, { ...dish, catId: category.id, catName: category.name }])));
     for (const line of input.items) {
       const dish = DISHES.get(cleanText(line.id, 100));
@@ -211,10 +210,9 @@ async function route(req, res) {
       items.push({ id: dish.id, name: dish.name, price: dish.price, qty, catId: dish.catId, catName: dish.catName });
     }
 
-    const settings = readJson(SETTINGS_FILE, DEFAULT_SETTINGS);
+    const settings = await storage.getSettings();
     const mode = dineIn ? 'Dine In (Table)' : `Takeaway (${fulfillType})`;
     const bill = calcBill(items, dineIn ? mode : `Takeaway (${fulfillType})`, settings);
-    const orders = readJson(ORDERS_FILE, []);
     const paymentMethod = !dineIn && input.paymentMethod === 'online' ? 'Online' : (!dineIn ? 'COD' : 'At Restaurant');
     const order = {
       id: randomUUID(), code: `BT-${Date.now().toString().slice(-6)}`,
@@ -224,28 +222,23 @@ async function route(req, res) {
       status: paymentMethod === 'Online' ? 'Awaiting Payment' : 'Pending', createdAt: new Date().toISOString(),
       time: new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })
     };
-    orders.unshift(order);
-    writeJson(ORDERS_FILE, orders);
-    return sendJson(res, 201, order);
+    return sendJson(res, 201, await storage.createOrder(order));
   }
 
   const paymentMatch = pathname.match(/^\/api\/orders\/([^/]+)\/payment$/);
   if (req.method === 'PATCH' && paymentMatch) {
     const { paymentStatus } = await readBody(req);
     if (!['Paid', 'Cash on Delivery', 'Awaiting Payment', 'Failed', 'Refunded'].includes(paymentStatus)) return sendJson(res, 400, { error: 'Invalid payment status.' });
-    const orders = readJson(ORDERS_FILE, []);
-    const order = orders.find((item) => item.id === paymentMatch[1] || item.code === paymentMatch[1]);
+    const order = await storage.getOrder(paymentMatch[1]);
     if (!order) return sendJson(res, 404, { error: 'Order not found.' });
-    order.paymentStatus = paymentStatus;
-    if (paymentStatus === 'Paid') order.paidAt = new Date().toISOString();
-    writeJson(ORDERS_FILE, orders);
-    return sendJson(res, 200, order);
+    const updates = { paymentStatus };
+    if (paymentStatus === 'Paid') updates.paidAt = new Date().toISOString();
+    return sendJson(res, 200, await storage.updateOrder(order.id, updates));
   }
 
   if (req.method === 'POST' && pathname === '/api/payments/create-order') {
     const { orderId } = await readBody(req);
-    const orders = readJson(ORDERS_FILE, []);
-    const order = orders.find((item) => item.id === orderId);
+    const order = await storage.getOrder(cleanText(orderId, 100));
     if (!order || order.paymentMethod !== 'Online') return sendJson(res, 404, { error: 'Online payment order not found.' });
     if (order.paymentStatus === 'Paid') return sendJson(res, 409, { error: 'This order is already paid.' });
     const keyId = process.env.RAZORPAY_KEY_ID, keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -257,15 +250,14 @@ async function route(req, res) {
       });
       const gatewayOrder = await response.json().catch(() => ({}));
       if (!response.ok) return sendJson(res, 502, { error: cleanText(gatewayOrder.error?.description || 'Could not create payment. Please retry or use COD.', 250) });
-      order.gatewayOrderId = gatewayOrder.id; writeJson(ORDERS_FILE, orders);
+      await storage.updateOrder(order.id, { gatewayOrderId: gatewayOrder.id });
       return sendJson(res, 200, { key: keyId, orderId: gatewayOrder.id, amount: gatewayOrder.amount, currency: gatewayOrder.currency, name: order.name, phone: order.phone, description: `BLUE TAJ ${order.code}` });
     } catch { return sendJson(res, 502, { error: 'Payment gateway is unreachable. Please retry or use COD.' }); }
   }
 
   if (req.method === 'POST' && pathname === '/api/payments/verify') {
     const input = await readBody(req);
-    const orders = readJson(ORDERS_FILE, []);
-    const order = orders.find((item) => item.id === input.orderId);
+    const order = await storage.getOrder(cleanText(input.orderId, 100));
     if (!order || !order.gatewayOrderId || order.gatewayOrderId !== input.razorpay_order_id) return sendJson(res, 400, { error: 'Payment does not match this order.' });
     const secret = process.env.RAZORPAY_KEY_SECRET;
     if (!secret) return sendJson(res, 503, { error: 'Payment verification is not configured.' });
@@ -278,8 +270,10 @@ async function route(req, res) {
       const payment = await paymentResponse.json().catch(() => ({}));
       if (!paymentResponse.ok || payment.order_id !== order.gatewayOrderId || payment.status !== 'captured' || Number(payment.amount) !== Math.round(order.total * 100)) return sendJson(res, 409, { error: 'Payment has not been captured yet. Please wait a moment or contact the restaurant.' });
     } catch { return sendJson(res, 502, { error: 'Could not confirm payment status. The gateway will retry confirmation; contact the restaurant if needed.' }); }
-    order.gatewayPaymentId = cleanText(input.razorpay_payment_id, 100); order.paymentStatus = 'Paid'; order.status = 'Pending'; order.paidAt = new Date().toISOString();
-    writeJson(ORDERS_FILE, orders); return sendJson(res, 200, order);
+    return sendJson(res, 200, await storage.updateOrder(order.id, {
+      gatewayPaymentId: cleanText(input.razorpay_payment_id, 100),
+      paymentStatus: 'Paid', status: 'Pending', paidAt: new Date().toISOString()
+    }));
   }
 
   const statusMatch = pathname.match(/^\/api\/orders\/([^/]+)\/status$/);
@@ -287,16 +281,12 @@ async function route(req, res) {
     const { status } = await readBody(req);
     const allowed = ['Awaiting Payment', 'Pending', 'Preparing', 'Ready', 'Served / Completed', 'Cancelled'];
     if (!allowed.includes(status)) return sendJson(res, 400, { error: 'Invalid order status.' });
-    const orders = readJson(ORDERS_FILE, []);
-    const order = orders.find((item) => item.id === statusMatch[1] || item.code === statusMatch[1]);
+    const order = await storage.getOrder(statusMatch[1]);
     if (!order) return sendJson(res, 404, { error: 'Order not found.' });
     if (order.paymentMethod === 'Online' && order.paymentStatus !== 'Paid' && status !== 'Cancelled') return sendJson(res, 409, { error: 'Confirm payment before moving this order to the kitchen.' });
-    order.status = status;
-    if (status === 'Served / Completed' && order.whatsappReceipt?.status !== 'sent') {
-      order.whatsappReceipt = await sendOrderReceipt(order);
-    }
-    writeJson(ORDERS_FILE, orders);
-    return sendJson(res, 200, order);
+    const updates = { status };
+    if (status === 'Served / Completed' && order.whatsappReceipt?.status !== 'sent') updates.whatsappReceipt = await sendOrderReceipt(order);
+    return sendJson(res, 200, await storage.updateOrder(order.id, updates));
   }
 
   const qrMatch = pathname.match(/^\/api\/qr\/(T(?:[1-9]|10))$/i);
@@ -327,6 +317,10 @@ async function route(req, res) {
 
 const handler = (req, res) => {
   route(req, res).catch((error) => {
+    if (error instanceof storage.StorageError) {
+      if (!res.headersSent) sendJson(res, error.statusCode, { error: error.message });
+      return;
+    }
     console.error(error);
     if (!res.headersSent) sendJson(res, 500, { error: 'The server could not complete this request.' });
     else res.destroy();
@@ -342,5 +336,6 @@ if (require.main === module) {
   server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
     console.log(`Blue Taj server running on http://localhost:${PORT}`);
     if (!process.env.ADMIN_PASSWORD) console.log(`Temporary kitchen admin password: ${ADMIN_PASSWORD}`);
+    if (!process.env.VERCEL && !process.env.SUPABASE_URL) console.log('Using local JSON storage. Configure Supabase for durable shared data.');
   });
 }

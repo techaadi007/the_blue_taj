@@ -23,11 +23,14 @@ create table if not exists public.menu_items (
   rating text not null default '4.8',
   prep text not null default '15-20 mins',
   ingredients jsonb not null default '[]'::jsonb,
+  metadata jsonb not null default '{}'::jsonb,
   sort_order integer not null default 0,
   active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.menu_items add column if not exists metadata jsonb not null default '{}'::jsonb;
 
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
@@ -105,5 +108,59 @@ alter table public.order_items enable row level security;
 alter table public.gallery_items enable row level security;
 alter table public.restaurant_settings enable row level security;
 
--- Intentionally no browser-facing table policies: catalog, checkout, admin and
--- payment operations go through the authenticated Node server API.
+-- Only the Node server may access restaurant data. No browser-facing table
+-- policies or grants are provided; the server secret key remains private.
+revoke all on table public.menu_categories, public.menu_items, public.orders,
+  public.order_items, public.gallery_items, public.restaurant_settings
+  from anon, authenticated;
+grant select, insert, update, delete on table public.menu_categories,
+  public.menu_items, public.orders, public.order_items,
+  public.gallery_items, public.restaurant_settings to service_role;
+grant usage, select on sequence public.order_items_id_seq to service_role;
+grant usage on schema public to service_role;
+
+-- Create an order and its item rows atomically in a single REST request.
+create or replace function public.create_blue_taj_order(p_order jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  created_order public.orders;
+  created_items jsonb;
+begin
+  insert into public.orders (
+    id, code, order_mode, fulfillment_type, table_no, guests,
+    customer_name, customer_phone, address, notes, subtotal, delivery_fee,
+    total, status, payment_method, payment_status, gateway_order_id,
+    gateway_payment_id, paid_at, whatsapp_receipt
+  ) values (
+    coalesce(nullif(p_order->>'id', '')::uuid, gen_random_uuid()),
+    p_order->>'code', p_order->>'order_mode', coalesce(p_order->>'fulfillment_type', ''),
+    coalesce(p_order->>'table_no', ''), coalesce((p_order->>'guests')::integer, 0),
+    p_order->>'customer_name', p_order->>'customer_phone', coalesce(p_order->>'address', ''),
+    coalesce(p_order->>'notes', ''), (p_order->>'subtotal')::numeric,
+    coalesce((p_order->>'delivery_fee')::numeric, 0), (p_order->>'total')::numeric,
+    p_order->>'status', p_order->>'payment_method', p_order->>'payment_status',
+    nullif(p_order->>'gateway_order_id', ''), nullif(p_order->>'gateway_payment_id', ''),
+    nullif(p_order->>'paid_at', '')::timestamptz, p_order->'whatsapp_receipt'
+  ) returning * into created_order;
+
+  insert into public.order_items (order_id, menu_item_id, item_name, category_name, unit_price, quantity)
+  select created_order.id, item.menu_item_id, item.item_name,
+    coalesce(item.category_name, ''), item.unit_price, item.quantity
+  from jsonb_to_recordset(coalesce(p_order->'items', '[]'::jsonb)) as item(
+    menu_item_id text, item_name text, category_name text, unit_price numeric, quantity integer
+  );
+
+  select coalesce(jsonb_agg(to_jsonb(oi) order by oi.id), '[]'::jsonb)
+    into created_items from public.order_items oi where oi.order_id = created_order.id;
+  return to_jsonb(created_order) || jsonb_build_object('order_items', created_items);
+end;
+$$;
+
+revoke all on function public.create_blue_taj_order(jsonb) from public, anon, authenticated;
+grant execute on function public.create_blue_taj_order(jsonb) to service_role;
+
+notify pgrst, 'reload schema';

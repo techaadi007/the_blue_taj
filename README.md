@@ -12,22 +12,23 @@ The front end reads its catalog from `menu-data.js`. The Node server uses the sa
 
 ## Deploy to Vercel
 
-`index.html` is the Vercel entry page and `api/[...path].js` adapts the existing Node routes to Vercel Functions. Set `ADMIN_PASSWORD` as a Vercel Secret in the Production environment before using `/admin.html`. `ADMIN_USERNAME` defaults to `THE_BLUE_TAJ`. Add the WhatsApp and Razorpay variables there only if those integrations are configured. Do not commit `.env` or production credentials.
+`index.html` is the Vercel entry page and `api/[...path].js` adapts the existing Node routes to Vercel Functions. Set `ADMIN_PASSWORD`, `SUPABASE_URL`, and the server-only `SUPABASE_SECRET_KEY` as Vercel Secrets in Production before accepting orders. A legacy `SUPABASE_SERVICE_ROLE_KEY` is also accepted. Never add database secrets to browser-prefixed variables or commit them. `ADMIN_USERNAME` defaults to `THE_BLUE_TAJ`. Add the WhatsApp and Razorpay variables there only if those integrations are configured.
 
-The JSON-file order store is intended for local development. On Vercel it can only use temporary `/tmp` storage, which is not durable or shared between serverless instances. Configure persistent Supabase storage before accepting real orders; apply the migration in `supabase/migrations/` and connect the project credentials as server-only environment variables.
+Orders, menu edits, gallery edits, and restaurant settings use Supabase when configured. The migration in `supabase/migrations/202612200001_restaurant_schema.sql` creates the tables, grants access only to the server role, enables RLS, and creates the atomic order-write RPC. Apply it to the Blue Taj Supabase project, then add the project URL and a server-side secret key to Vercel Production. `/api/health` reports whether durable storage is connected; the hosted app refuses order writes when Supabase is missing or unreachable instead of saving orders to ephemeral serverless disk. Local development without Supabase continues to use `data/*.json` files.
 
-Kitchen admin username is `ADMIN_USERNAME` (default `THE_BLUE_TAJ`); its password is the private `ADMIN_PASSWORD` value in `.env`. If it is unset locally, the server creates and prints a random temporary password each time it starts. The server listens on this computer only by default. Set `HOST=0.0.0.0` only when you want other devices on your local network to connect, and choose a strong `ADMIN_PASSWORD` first.
+Kitchen admin username is `ADMIN_USERNAME` (default `THE_BLUE_TAJ`); its password is the private `ADMIN_PASSWORD` value in `.env`. Admin sessions are stateless HMAC-signed tokens so they work across serverless function instances. If the password is unset locally, the server creates and prints a random temporary password each time it starts. The server listens on this computer only by default. Set `HOST=0.0.0.0` only when you want other devices on your local network to connect, and choose a strong `ADMIN_PASSWORD` first.
 
 ## Included backend
 
 - `GET /api/menu` returns the restaurant catalog.
-- `POST /api/orders` checks dish IDs and prices on the server, calculates subtotal, optional delivery and total, then saves the order to `data/orders.json`.
+- `GET /api/health` reports whether the durable data store is ready.
+- `POST /api/orders` checks dish IDs and prices on the server, calculates subtotal, optional delivery and total, then saves the order and its lines atomically.
 - `GET /api/orders` and `PATCH /api/orders/:id/status` require a kitchen admin session.
 - `GET /api/qr/:table?base=https://your-site/` creates a printable PNG QR for tables T1 through T10.
 - `GET /api/settings` and `POST /api/settings` provide the delivery charge and WhatsApp contact. Updating settings requires a kitchen admin session.
 - Takeaway checkout supports Cash on Delivery or Razorpay online payment. Payment orders are created and signatures verified on the Node server.
 - The admin panel includes order/payment confirmation, table QR codes, menu item management, and the ambience gallery editor.
-- Menu edits persist to `data/menu.json`; gallery edits persist to `data/gallery.json`.
+- Menu, gallery, restaurant settings, orders, payment updates, and receipt state persist in Supabase when deployed. Local development without Supabase uses `data/*.json`.
 
 ## Online payments
 
