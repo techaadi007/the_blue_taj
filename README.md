@@ -10,6 +10,12 @@ The front end reads its catalog from `menu-data.js`. The Node server uses the sa
 4. Run `npm start`.
 5. Open `http://localhost:3000`.
 
+## Deploy to Vercel
+
+`index.html` is the Vercel entry page and `api/[...path].js` adapts the existing Node routes to Vercel Functions. Set `ADMIN_PASSWORD` in the Vercel project's Production and Preview environment variables before using `/admin.html`. Add the WhatsApp and Razorpay variables there only if those integrations are configured. Do not commit `.env` or production credentials.
+
+The JSON-file order store is intended for local development. On Vercel it can only use temporary `/tmp` storage, which is not durable or shared between serverless instances. Configure persistent Supabase storage before accepting real orders; apply the migration in `supabase/migrations/` and connect the project credentials as server-only environment variables.
+
 Kitchen admin username is `admin`; its password is the `ADMIN_PASSWORD` value in `.env`. If it is unset, the server creates and prints a random temporary password each time it starts. The server listens on this computer only by default. Set `HOST=0.0.0.0` only when you want other devices on your local network to connect, and choose a strong `ADMIN_PASSWORD` first.
 
 ## Included backend

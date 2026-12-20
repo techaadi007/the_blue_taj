@@ -15,13 +15,15 @@ try {
 } catch {}
 
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+// Vercel's deployment filesystem is read-only. /tmp is writable but ephemeral;
+// use it only as a compatibility fallback until a persistent database is configured.
+const DATA_DIR = process.env.VERCEL ? path.join('/tmp', 'blue-taj-data') : path.join(ROOT, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const MENU_FILE = path.join(DATA_DIR, 'menu.json');
 const GALLERY_FILE = path.join(DATA_DIR, 'gallery.json');
 const PORT = Number(process.env.PORT) || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || randomBytes(24).toString('base64url');
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || (process.env.VERCEL ? '' : randomBytes(24).toString('base64url'));
 const DEFAULT_SETTINGS = { whatsapp: '918290002007', deliveryFee: 40, owners: 'Puneet Chugh & Narender Chugh', contactPhones: ['917220002007', '918290002007'] };
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 const adminSessions = new Map();
@@ -131,6 +133,7 @@ async function route(req, res) {
     return sendJson(res, 200, { received: true });
   }
   if (req.method === 'POST' && pathname === '/api/admin/login') {
+    if (!ADMIN_PASSWORD) return sendJson(res, 503, { error: 'Set ADMIN_PASSWORD in the Vercel project environment variables before using the admin panel.' });
     const input = await readBody(req);
     if (cleanText(input.username, 100) !== 'admin' || String(input.password || '') !== ADMIN_PASSWORD) return sendJson(res, 401, { error: 'Wrong admin username or password.' });
     const token = randomUUID();
@@ -321,15 +324,22 @@ async function route(req, res) {
   fs.createReadStream(filename).pipe(res);
 }
 
-const server = http.createServer((req, res) => {
+const handler = (req, res) => {
   route(req, res).catch((error) => {
     console.error(error);
     if (!res.headersSent) sendJson(res, 500, { error: 'The server could not complete this request.' });
     else res.destroy();
   });
-});
+};
 
-server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
-  console.log(`Blue Taj server running on http://localhost:${PORT}`);
-  if (!process.env.ADMIN_PASSWORD) console.log(`Temporary kitchen admin password: ${ADMIN_PASSWORD}`);
-});
+module.exports = handler;
+
+// Keep the existing local development server, but do not open a port when this
+// module is loaded by a Vercel Function.
+if (require.main === module) {
+  const server = http.createServer(handler);
+  server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
+    console.log(`Blue Taj server running on http://localhost:${PORT}`);
+    if (!process.env.ADMIN_PASSWORD) console.log(`Temporary kitchen admin password: ${ADMIN_PASSWORD}`);
+  });
+}
